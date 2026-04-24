@@ -97,6 +97,10 @@ async function saveUser(user) {
   return 'memory';
 }
 
+function getAuthMode() {
+  return isDbConnected() ? 'database' : 'memory';
+}
+
 router.post(
   '/register',
   safeAsync(async (req, res, next) => {
@@ -132,6 +136,10 @@ router.post(
         token,
         user: sanitizeUser(user),
         mode,
+        persistence:
+          mode === 'database'
+            ? 'Account saved to MongoDB'
+            : 'Database offline, account is temporary until MongoDB connects',
       });
     } catch (error) {
       return next(error);
@@ -162,6 +170,11 @@ router.post(
         message: 'Login successful',
         token,
         user: sanitizeUser(user),
+        mode: getAuthMode(),
+        persistence:
+          getAuthMode() === 'database'
+            ? 'Account loaded from MongoDB'
+            : 'Database offline, account is currently running in temporary memory mode',
       });
     } catch (error) {
       return next(error);
@@ -190,7 +203,7 @@ router.get(
 
       return res.status(200).json({
         user: sanitizeUser(user),
-        mode: isDbConnected() ? 'database-or-memory' : 'memory',
+        mode: getAuthMode(),
       });
     } catch (error) {
       return next(error);

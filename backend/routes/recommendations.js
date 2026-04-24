@@ -1,9 +1,11 @@
 const axios = require('axios');
 const express = require('express');
+const { getTmdbConfig } = require('../config/env');
 const safeAsync = require('../utils/safeAsync');
 
 const router = express.Router();
-const TMDB_KEY = process.env.TMDB_API_KEY || 'demo';
+const tmdbConfig = getTmdbConfig();
+const TMDB_KEY = tmdbConfig.apiKey;
 const TMDB_BASE_URL = process.env.TMDB_BASE_URL || 'https://api.themoviedb.org/3';
 const YOUTUBE_BASE_URL =
   process.env.YOUTUBE_BASE_URL || 'https://www.youtube.com/results?search_query=';
@@ -182,7 +184,9 @@ router.get(
         return res.status(200).json({
           mood: mood.label,
           results: mood.fallback.map(normalizeFallbackMovie),
-          message: 'Recommendation service unavailable, showing local fallback picks',
+          message: tmdbConfig.configured
+            ? 'TMDB recommendation request failed, showing local fallback picks'
+            : 'TMDB key missing, set TMDB_API_KEY or TMDB_KEY in Railway to remove fallback recommendations',
         });
       }
     } catch (error) {

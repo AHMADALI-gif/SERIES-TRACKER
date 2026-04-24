@@ -1,12 +1,12 @@
 const axios = require('axios');
 const express = require('express');
+const { getAiConfig } = require('../config/env');
 const safeAsync = require('../utils/safeAsync');
 
 const router = express.Router();
-const HUGGINGFACE_API_KEY = process.env.HUGGINGFACE_API_KEY || 'demo';
-const HUGGINGFACE_API_URL =
-  process.env.HUGGINGFACE_API_URL ||
-  'https://api-inference.huggingface.co/models/google/flan-t5-base';
+const aiConfig = getAiConfig();
+const HUGGINGFACE_API_KEY = aiConfig.apiKey;
+const HUGGINGFACE_API_URL = aiConfig.apiUrl;
 
 const aiClient = axios.create({
   timeout: 5000,
@@ -39,7 +39,9 @@ router.post(
       }
 
       if (HUGGINGFACE_API_KEY === 'demo') {
-        return res.status(200).json({ reply: 'AI unavailable, try later' });
+        return res.status(200).json({
+          reply: 'AI unavailable, add HUGGINGFACE_API_KEY in Railway to enable live chat',
+        });
       }
 
       const prompt = `You are a helpful OTT and movie assistant. User message: ${message}\nAssistant:`;

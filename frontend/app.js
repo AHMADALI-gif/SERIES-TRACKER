@@ -7,6 +7,7 @@ const state = {
 
 const elements = {
   appMessage: document.getElementById('appMessage'),
+  serviceGrid: document.getElementById('serviceGrid'),
   healthBadge: document.getElementById('healthBadge'),
   databaseBadge: document.getElementById('databaseBadge'),
   userBadge: document.getElementById('userBadge'),
@@ -46,10 +47,70 @@ function setMessage(message, tone) {
 
 function setHealthBadges(healthData) {
   const safeStatus = (healthData && healthData.status) || 'offline';
-  const safeDatabase = (healthData && healthData.database) || 'unknown';
+  const safeDatabase =
+    healthData && healthData.database === 'connected' ? 'connected' : 'fallback';
 
   elements.healthBadge.textContent = `Server: ${safeStatus}`;
   elements.databaseBadge.textContent = `Database: ${safeDatabase}`;
+}
+
+function renderServiceStatus(healthData) {
+  clearElement(elements.serviceGrid);
+
+  const services = (healthData && healthData.services) || {};
+  const databaseDetails = (healthData && healthData.databaseDetails) || {};
+
+  const cards = [
+    {
+      title: 'MongoDB',
+      state: databaseDetails.connected ? 'live' : 'fallback',
+      body: databaseDetails.connected
+        ? `Connected using ${databaseDetails.source || 'MONGODB_URI'}.`
+        : databaseDetails.configured
+          ? `Connection failed from ${databaseDetails.source || 'MONGODB_URI'}. ${databaseDetails.lastError || 'Check your connection string and network access.'}`
+          : 'Set MONGODB_URI, MONGO_URL, or MONGODB_URL in Railway to remove temporary memory mode.',
+    },
+    {
+      title: 'TMDB',
+      state: services.tmdb && services.tmdb.configured ? 'live' : 'fallback',
+      body:
+        services.tmdb && services.tmdb.configured
+          ? `Live mode enabled from ${services.tmdb.source || 'TMDB_API_KEY'}.`
+          : 'Set TMDB_API_KEY or TMDB_KEY in Railway to load live movies and series.',
+    },
+    {
+      title: 'JWT',
+      state: services.jwt && services.jwt.configured ? 'live' : 'fallback',
+      body:
+        services.jwt && services.jwt.configured
+          ? `Custom auth secret loaded from ${services.jwt.source || 'JWT_SECRET'}.`
+          : 'Set JWT_SECRET or JWT_SECRET_KEY in Railway to replace the fallback secret.',
+    },
+    {
+      title: 'AI Chat',
+      state: services.ai && services.ai.configured ? 'live' : 'fallback',
+      body:
+        services.ai && services.ai.configured
+          ? `Live AI key loaded from ${services.ai.source || 'HUGGINGFACE_API_KEY'}.`
+          : 'Set HUGGINGFACE_API_KEY, HF_API_KEY, or HUGGING_FACE_API_KEY to enable AI chat.',
+    },
+  ];
+
+  cards.forEach((cardData) => {
+    const card = document.createElement('article');
+    card.className = 'status-card';
+    card.dataset.state = cardData.state;
+
+    const title = document.createElement('h3');
+    title.textContent = cardData.title;
+
+    const body = document.createElement('p');
+    body.textContent = cardData.body;
+
+    card.appendChild(title);
+    card.appendChild(body);
+    elements.serviceGrid.appendChild(card);
+  });
 }
 
 function setUserBadge() {
@@ -137,6 +198,8 @@ function createMovieCard(movie, source) {
     posterPath: (movie && movie.posterPath) || '',
     releaseDate: (movie && movie.releaseDate) || 'Unknown release date',
     voteAverage: Number((movie && movie.voteAverage) || 0),
+    mediaType: (movie && movie.mediaType) || '',
+    typeLabel: (movie && movie.typeLabel) || 'Title',
     trailerUrl: (movie && movie.trailerUrl) || '',
   };
 
@@ -170,10 +233,14 @@ function createMovieCard(movie, source) {
   const releaseTag = document.createElement('span');
   releaseTag.textContent = safeMovie.releaseDate;
 
+  const typeTag = document.createElement('span');
+  typeTag.textContent = safeMovie.typeLabel;
+
   const ratingTag = document.createElement('span');
   ratingTag.textContent = `Rating ${safeMovie.voteAverage.toFixed(1)}`;
 
   meta.appendChild(releaseTag);
+  meta.appendChild(typeTag);
   meta.appendChild(ratingTag);
 
   const overview = document.createElement('p');
@@ -194,6 +261,8 @@ function createMovieCard(movie, source) {
   watchlistButton.dataset.posterPath = safeMovie.posterPath;
   watchlistButton.dataset.releaseDate = safeMovie.releaseDate;
   watchlistButton.dataset.voteAverage = String(safeMovie.voteAverage);
+  watchlistButton.dataset.mediaType = safeMovie.mediaType;
+  watchlistButton.dataset.typeLabel = safeMovie.typeLabel;
   watchlistButton.dataset.trailerUrl = safeMovie.trailerUrl;
   watchlistButton.textContent = source === 'watchlist' ? 'Remove from Watchlist' : 'Add to Watchlist';
   watchlistButton.dataset.action = source === 'watchlist' ? 'remove-watchlist' : 'watchlist';
@@ -298,6 +367,8 @@ function getMovieFromDataset(target) {
     posterPath: target.dataset.posterPath || '',
     releaseDate: target.dataset.releaseDate || 'Unknown release date',
     voteAverage: Number(target.dataset.voteAverage || 0),
+    mediaType: target.dataset.mediaType || '',
+    typeLabel: target.dataset.typeLabel || 'Title',
     trailerUrl: target.dataset.trailerUrl || '',
   };
 }
@@ -322,6 +393,44 @@ async function loadHealth() {
   }
 
   setHealthBadges(response.data || {});
+  renderServiceStatus(response.data || {});
+
+  const services = (response.data && response.data.services) || {};
+  const databaseDetails = (response.data && response.data.databaseDetails) || {};
+
+  const coreNotes = [];
+  const optionalNotes = [];
+
+  if (!databaseDetails.connected) {
+    coreNotes.push('MongoDB is not connected');
+  }
+
+  if (!services.tmdb || !services.tmdb.configured) {
+    coreNotes.push('TMDB key is missing');
+  }
+
+  if (!services.ai || !services.ai.configured) {
+    optionalNotes.push('AI key is missing');
+  }
+
+  if (!services.jwt || !services.jwt.configured) {
+    optionalNotes.push('JWT is using the fallback secret');
+  }
+
+  if (coreNotes.length) {
+    setMessage(
+      `${coreNotes.join(', ')}. Open System Status below and add the missing Railway variables.`,
+      'error'
+    );
+    return;
+  }
+
+  if (optionalNotes.length) {
+    setMessage(`${optionalNotes.join(', ')}. Core browsing features are still live.`, 'info');
+    return;
+  }
+
+  setMessage('All core services are configured. Live mode is active where connections succeed.', 'success');
 }
 
 async function loadCurrentUser() {
@@ -345,7 +454,7 @@ async function loadCurrentUser() {
 }
 
 async function loadTrending() {
-  elements.moviesSectionTitle.textContent = 'Trending Movies';
+  elements.moviesSectionTitle.textContent = 'Trending Movies & Series';
 
   const response = await apiFetch('/api/movies/trending');
   const results = response.data && Array.isArray(response.data.results) ? response.data.results : [];
@@ -698,7 +807,12 @@ async function handleRegister(event) {
   state.user = response.data && response.data.user ? response.data.user : null;
   setUserBadge();
   elements.registerForm.reset();
-  setMessage((response.data && response.data.message) || 'Registered successfully.', 'success');
+  setMessage(
+    (response.data && response.data.persistence) ||
+      (response.data && response.data.message) ||
+      'Registered successfully.',
+    response.data && response.data.mode === 'database' ? 'success' : 'error'
+  );
   await loadWatchlist();
 }
 
@@ -725,7 +839,12 @@ async function handleLogin(event) {
   state.user = response.data && response.data.user ? response.data.user : null;
   setUserBadge();
   elements.loginForm.reset();
-  setMessage((response.data && response.data.message) || 'Logged in successfully.', 'success');
+  setMessage(
+    (response.data && response.data.persistence) ||
+      (response.data && response.data.message) ||
+      'Logged in successfully.',
+    response.data && response.data.mode === 'database' ? 'success' : 'error'
+  );
   await loadWatchlist();
 }
 

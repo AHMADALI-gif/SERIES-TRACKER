@@ -3,6 +3,7 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const { connectDB, getDbState } = require('./config/db');
+const { getAiConfig, getJwtConfig, getTmdbConfig } = require('./config/env');
 const authRoutes = require('./routes/auth');
 const moviesRoutes = require('./routes/movies');
 const watchlistRoutes = require('./routes/watchlist');
@@ -27,10 +28,36 @@ app.get('/', (req, res) => {
 
 app.get('/health', (req, res) => {
   const dbState = getDbState();
+  const tmdbConfig = getTmdbConfig();
+  const jwtConfig = getJwtConfig();
+  const aiConfig = getAiConfig();
 
   res.status(200).json({
     status: 'healthy',
     database: dbState.connected ? 'connected' : 'fallback',
+    databaseDetails: {
+      connected: dbState.connected,
+      configured: dbState.configured,
+      source: dbState.uriSource,
+      lastError: dbState.lastError,
+    },
+    services: {
+      tmdb: {
+        configured: tmdbConfig.configured,
+        source: tmdbConfig.source,
+        mode: tmdbConfig.configured ? 'live' : 'fallback',
+      },
+      jwt: {
+        configured: jwtConfig.configured,
+        source: jwtConfig.source,
+        mode: jwtConfig.configured ? 'custom-secret' : 'fallback-secret',
+      },
+      ai: {
+        configured: aiConfig.configured,
+        source: aiConfig.source,
+        mode: aiConfig.configured ? 'live' : 'fallback',
+      },
+    },
     timestamp: new Date().toISOString(),
   });
 });

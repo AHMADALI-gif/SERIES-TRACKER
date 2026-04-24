@@ -31,6 +31,17 @@
         </div>
       </section>
 
+      <section class="panel panel-wide">
+        <div class="panel-heading">
+          <h2>System Status</h2>
+          <p>
+            This panel tells you exactly which live services are connected and which parts are still
+            running in fallback mode.
+          </p>
+        </div>
+        <div id="serviceGrid" class="status-grid"></div>
+      </section>
+
       <!-- Auth remains optional so the rest of the app still works for guests. -->
       <section class="panel">
         <div class="panel-heading">
@@ -83,8 +94,8 @@
           <input
             type="search"
             id="searchInput"
-            placeholder="Search for a movie title"
-            aria-label="Search for a movie title"
+            placeholder="Search for a movie or series title"
+            aria-label="Search for a movie or series title"
           />
           <button type="submit" class="primary-button">Search</button>
           <button type="button" id="voiceButton" class="ghost-button">Voice Search</button>
@@ -114,16 +125,16 @@
 
       <section class="panel panel-wide">
         <div class="panel-heading">
-          <h2 id="moviesSectionTitle">Trending Movies</h2>
-          <p>Movie data loads from TMDB when available and shows a safe message when not.</p>
+          <h2 id="moviesSectionTitle">Trending Movies & Series</h2>
+          <p>TMDB loads live titles when configured, including both movies and series.</p>
         </div>
         <div id="moviesGrid" class="movie-grid"></div>
       </section>
 
       <section class="panel">
         <div class="panel-heading">
-          <h2>Random Movie</h2>
-          <p>Pick a surprise title without leaving the app.</p>
+          <h2>Random Pick</h2>
+          <p>Pick a surprise movie or series without leaving the app.</p>
         </div>
         <div id="randomResult" class="movie-grid single-card-grid"></div>
       </section>

@@ -1,9 +1,11 @@
 const axios = require('axios');
 const express = require('express');
+const { getTmdbConfig } = require('../config/env');
 const safeAsync = require('../utils/safeAsync');
 
 const router = express.Router();
-const TMDB_KEY = process.env.TMDB_API_KEY || 'demo';
+const tmdbConfig = getTmdbConfig();
+const TMDB_KEY = tmdbConfig.apiKey;
 const TMDB_BASE_URL = process.env.TMDB_BASE_URL || 'https://api.themoviedb.org/3';
 const YOUTUBE_BASE_URL =
   process.env.YOUTUBE_BASE_URL || 'https://www.youtube.com/results?search_query=';
@@ -20,6 +22,9 @@ function buildTrailerUrl(title) {
 
 function normalizeMovie(movie) {
   const title = movie && (movie.title || movie.name) ? movie.title || movie.name : 'Untitled';
+  const mediaType =
+    (movie && movie.media_type && movie.media_type !== 'all' ? movie.media_type : '') ||
+    (movie && movie.first_air_date ? 'tv' : 'movie');
 
   return {
     id: String((movie && movie.id) || ''),
@@ -32,6 +37,8 @@ function normalizeMovie(movie) {
     voteAverage: Number((movie && movie.vote_average) || 0),
     releaseDate:
       (movie && (movie.release_date || movie.first_air_date)) || 'Unknown release date',
+    mediaType,
+    typeLabel: mediaType === 'tv' ? 'Series' : 'Movie',
     trailerUrl: buildTrailerUrl(title),
     source: 'tmdb',
   };
@@ -57,19 +64,23 @@ router.get(
   safeAsync(async (req, res, next) => {
     try {
       try {
-        const data = await fetchTmdb('/trending/movie/week');
+        const data = await fetchTmdb('/trending/all/week');
         const results = Array.isArray(data && data.results)
-          ? data.results.map(normalizeMovie)
+          ? data.results.filter((item) => item && item.media_type !== 'person').map(normalizeMovie)
           : [];
 
         return res.status(200).json({
           results,
-          message: results.length ? 'Trending movies loaded' : 'No trending movies found',
+          message: results.length
+            ? 'Trending titles loaded'
+            : 'No trending movies or series found',
         });
       } catch (error) {
         return res.status(200).json({
           results: [],
-          message: 'Movie service unavailable',
+          message: tmdbConfig.configured
+            ? 'TMDB request failed, showing fallback mode'
+            : 'TMDB key missing, set TMDB_API_KEY or TMDB_KEY in Railway',
         });
       }
     } catch (error) {
@@ -92,19 +103,21 @@ router.get(
       }
 
       try {
-        const data = await fetchTmdb('/search/movie', { query, include_adult: false });
+        const data = await fetchTmdb('/search/multi', { query, include_adult: false });
         const results = Array.isArray(data && data.results)
-          ? data.results.map(normalizeMovie)
+          ? data.results.filter((item) => item && item.media_type !== 'person').map(normalizeMovie)
           : [];
 
         return res.status(200).json({
           results,
-          message: results.length ? 'Search results loaded' : 'No movies matched your search',
+          message: results.length ? 'Search results loaded' : 'No movies or series matched your search',
         });
       } catch (error) {
         return res.status(200).json({
           results: [],
-          message: 'Movie service unavailable',
+          message: tmdbConfig.configured
+            ? 'TMDB request failed, search is temporarily unavailable'
+            : 'TMDB key missing, set TMDB_API_KEY or TMDB_KEY in Railway',
         });
       }
     } catch (error) {
@@ -118,15 +131,17 @@ router.get(
   safeAsync(async (req, res, next) => {
     try {
       try {
-        const data = await fetchTmdb('/trending/movie/week');
+        const data = await fetchTmdb('/trending/all/week');
         const results = Array.isArray(data && data.results)
-          ? data.results.map(normalizeMovie)
+          ? data.results.filter((item) => item && item.media_type !== 'person').map(normalizeMovie)
           : [];
 
         if (!results.length) {
           return res.status(200).json({
             result: null,
-            message: 'Movie service unavailable',
+            message: tmdbConfig.configured
+              ? 'TMDB request failed, random title is unavailable'
+              : 'TMDB key missing, set TMDB_API_KEY or TMDB_KEY in Railway',
           });
         }
 
@@ -139,7 +154,9 @@ router.get(
       } catch (error) {
         return res.status(200).json({
           result: null,
-          message: 'Movie service unavailable',
+          message: tmdbConfig.configured
+            ? 'TMDB request failed, random title is unavailable'
+            : 'TMDB key missing, set TMDB_API_KEY or TMDB_KEY in Railway',
         });
       }
     } catch (error) {

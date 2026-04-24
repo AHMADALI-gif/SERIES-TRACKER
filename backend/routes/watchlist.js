@@ -16,6 +16,8 @@ function normalizeWatchlistItem(item) {
     posterPath: (item && item.posterPath) || '',
     releaseDate: (item && item.releaseDate) || 'Unknown release date',
     voteAverage: Number((item && item.voteAverage) || 0),
+    mediaType: (item && item.mediaType) || '',
+    typeLabel: (item && item.typeLabel) || 'Title',
     trailerUrl: (item && item.trailerUrl) || '',
     createdAt: (item && item.createdAt) || new Date().toISOString(),
   };
@@ -33,6 +35,8 @@ function buildWatchlistPayload(body, userId) {
     posterPath: String((body && body.posterPath) || '').trim(),
     releaseDate: String((body && body.releaseDate) || 'Unknown release date').trim(),
     voteAverage: Number((body && body.voteAverage) || 0),
+    mediaType: String((body && body.mediaType) || '').trim(),
+    typeLabel: String((body && body.typeLabel) || 'Title').trim() || 'Title',
     trailerUrl: String((body && body.trailerUrl) || '').trim(),
     createdAt: new Date().toISOString(),
   };

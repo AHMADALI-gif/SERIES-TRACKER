@@ -1,9 +1,10 @@
 require('dotenv').config();
 
 const mongoose = require('mongoose');
+const { getMongoConfig } = require('./env');
 
-const MONGODB_URI =
-  process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/series_tracker';
+const mongoConfig = getMongoConfig();
+const MONGODB_URI = mongoConfig.uri;
 
 // Memory storage keeps the app useful when MongoDB is offline.
 const memoryStore = {
@@ -39,7 +40,7 @@ mongoose.connection.on('error', (error) => {
 async function connectDB() {
   try {
     await mongoose.connect(MONGODB_URI, {
-      serverSelectionTimeoutMS: 3000,
+      serverSelectionTimeoutMS: 10000,
       autoIndex: false,
     });
 
@@ -76,6 +77,8 @@ function getDbState() {
   return {
     connected: isDbConnected(),
     lastError: dbState.lastError,
+    uriSource: mongoConfig.source,
+    configured: mongoConfig.configured,
   };
 }
 
