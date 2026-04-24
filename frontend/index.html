@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Series Tracker AI Enterprise</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- Top banner keeps service state visible for beginners and during deployment tests. -->
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Fail-safe OTT + Series Tracker</p>
+        <h1>Series Tracker AI Enterprise</h1>
+        <p class="hero-text">
+          A beginner-friendly movie tracker with graceful fallbacks for MongoDB, TMDB,
+          and AI outages.
+        </p>
+      </div>
+      <div class="hero-status">
+        <span class="status-pill" id="healthBadge">Checking server...</span>
+        <span class="status-pill" id="databaseBadge">DB status pending</span>
+        <span class="status-pill" id="userBadge">Guest mode</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel panel-wide">
+        <div id="appMessage" class="message-banner" data-tone="info">
+          Opened in safe mode. Public features work without login.
+        </div>
+      </section>
+
+      <!-- Auth remains optional so the rest of the app still works for guests. -->
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>Account</h2>
+          <p>Register or sign in to save watchlist items and earn XP from reviews.</p>
+        </div>
+
+        <div class="auth-grid">
+          <form id="registerForm" class="stack-form">
+            <h3>Create Account</h3>
+            <label>
+              Name
+              <input type="text" name="name" placeholder="Movie Fan" />
+            </label>
+            <label>
+              Email
+              <input type="email" name="email" placeholder="you@example.com" required />
+            </label>
+            <label>
+              Password
+              <input type="password" name="password" placeholder="Create a password" required />
+            </label>
+            <button type="submit" class="primary-button">Register</button>
+          </form>
+
+          <form id="loginForm" class="stack-form">
+            <h3>Sign In</h3>
+            <label>
+              Email
+              <input type="email" name="email" placeholder="you@example.com" required />
+            </label>
+            <label>
+              Password
+              <input type="password" name="password" placeholder="Your password" required />
+            </label>
+            <button type="submit" class="primary-button">Login</button>
+            <button type="button" id="logoutButton" class="ghost-button">Logout</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Discovery tools stay available even in guest mode. -->
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>Discover</h2>
+          <p>Trending, search, random picks, and browser-safe voice search.</p>
+        </div>
+
+        <form id="searchForm" class="toolbar">
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="Search for a movie title"
+            aria-label="Search for a movie title"
+          />
+          <button type="submit" class="primary-button">Search</button>
+          <button type="button" id="voiceButton" class="ghost-button">Voice Search</button>
+          <button type="button" id="trendingButton" class="ghost-button">Trending</button>
+          <button type="button" id="randomButton" class="ghost-button">Random Movie</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>Mood Recommendation</h2>
+          <p>Pick a mood to get safe recommendations, with local fallback data if TMDB fails.</p>
+        </div>
+
+        <form id="moodForm" class="toolbar">
+          <select id="moodSelect" aria-label="Select your mood">
+            <option value="happy">Happy</option>
+            <option value="intense">Intense</option>
+            <option value="thoughtful">Thoughtful</option>
+            <option value="adventurous">Adventurous</option>
+            <option value="cozy">Cozy</option>
+          </select>
+          <button type="submit" class="primary-button">Get Recommendations</button>
+        </form>
+        <div id="recommendationGrid" class="movie-grid"></div>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="panel-heading">
+          <h2 id="moviesSectionTitle">Trending Movies</h2>
+          <p>Movie data loads from TMDB when available and shows a safe message when not.</p>
+        </div>
+        <div id="moviesGrid" class="movie-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>Random Movie</h2>
+          <p>Pick a surprise title without leaving the app.</p>
+        </div>
+        <div id="randomResult" class="movie-grid single-card-grid"></div>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="panel-heading">
+          <h2>Watchlist</h2>
+          <p>Your list is protected by JWT and falls back to memory storage if MongoDB is offline.</p>
+        </div>
+        <p id="watchlistEmpty" class="empty-state">
+          Log in to use your watchlist. The rest of the app works as a guest.
+        </p>
+        <div id="watchlistGrid" class="movie-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>AI Chat</h2>
+          <p>Ask for a quick movie suggestion. If the AI API is down, the app stays stable.</p>
+        </div>
+        <form id="aiForm" class="stack-form">
+          <label>
+            Ask the assistant
+            <textarea
+              id="aiInput"
+              rows="4"
+              placeholder="Suggest something fun for a Friday night."
+            ></textarea>
+          </label>
+          <button type="submit" class="primary-button">Send to AI</button>
+        </form>
+        <div id="aiReply" class="response-box">AI responses will appear here.</div>
+      </section>
+
+      <!-- Reviews become read-safe and write-safe even if the database is offline. -->
+      <section class="panel panel-wide">
+        <div class="panel-heading">
+          <h2 id="reviewsHeading">Reviews</h2>
+          <p>
+            Select a movie card to load reviews. Spoiler reviews stay blurred until hovered.
+          </p>
+        </div>
+
+        <form id="reviewForm" class="stack-form">
+          <input type="hidden" id="reviewMovieId" />
+          <label>
+            Selected movie
+            <input type="text" id="reviewMovieTitle" placeholder="Pick a movie card first" readonly />
+          </label>
+          <label>
+            Rating
+            <select id="reviewRating">
+              <option value="5">5</option>
+              <option value="4">4</option>
+              <option value="3">3</option>
+              <option value="2">2</option>
+              <option value="1">1</option>
+            </select>
+          </label>
+          <label>
+            Review
+            <textarea
+              id="reviewText"
+              rows="4"
+              placeholder="Share your thoughts about the selected movie"
+            ></textarea>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="reviewSpoiler" />
+            This review contains spoilers
+          </label>
+          <button type="submit" class="primary-button">Post Review + Earn XP</button>
+        </form>
+
+        <div id="reviewsList" class="review-list"></div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
